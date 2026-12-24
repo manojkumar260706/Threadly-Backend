@@ -1,6 +1,6 @@
 package com.threadly.controller;
 
-import com.threadly.entity.Notification;
+import com.threadly.dto.NotificationResponse;
 import com.threadly.service.NotificationService;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,7 +20,7 @@ public class NotificationController {
 
     @Operation(summary = "Get all Notifications of a user")
     @GetMapping
-    public List<Notification> getNotifications(Authentication authentication) {
+    public List<NotificationResponse> getNotifications(Authentication authentication) {
         return notificationService.getNotifications(authentication.getName());
     }
 }

@@ -1,5 +1,6 @@
 package com.threadly.service;
 
+import com.threadly.dto.NotificationResponse;
 import com.threadly.entity.Notification;
 import com.threadly.entity.User;
 import com.threadly.exception.ApiException;
@@ -31,8 +32,10 @@ public class NotificationService {
     }
 
     @Transactional(readOnly = true)
-    public List<Notification> getNotifications(String username) {
+    public List<NotificationResponse> getNotifications(String username) {
         User user = userRepository.findByUsername(username).orElseThrow(() -> new ApiException("User not found"));
-        return notificationRepository.findByRecipientOrderByCreatedAtDesc(user);
+        return notificationRepository.findByRecipientOrderByCreatedAtDesc(user).stream()
+                .map(n -> new NotificationResponse(n.getId(), n.getMessage(), n.isRead(), n.getCreatedAt()))
+                .toList();
     }
 }

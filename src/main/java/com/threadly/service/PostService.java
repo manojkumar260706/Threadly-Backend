@@ -85,7 +85,8 @@ public class PostService {
         });
     }
 
-    public Post createPost(CreatePostRequest createPostRequest, String username) {
+    @Transactional
+    public PostResponse createPost(CreatePostRequest createPostRequest, String username) {
         User author =  userRepository.findByUsername(username).orElseThrow(() -> new ApiException("User not found"));
 
         Post post = new Post();
@@ -105,8 +106,20 @@ public class PostService {
                 .collect(Collectors.toSet());
 
         post.setTags(tagEntities);
+        Post saved = postRepository.save(post);
         updateTrendingTags(tagEntities);
-        return postRepository.save(post);
+        return new PostResponse(
+                saved.getId(),
+                saved.getTitle(),
+                saved.getContent(),
+                saved.getImageUrl(),
+                0L,
+                0L,
+                null,
+                0L,
+                author.getUsername(),
+                saved.getCreatedAt()
+        );
     }
 
     private void updateTrendingTags(Set<Tag> tags) {

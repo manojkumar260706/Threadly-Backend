@@ -2,7 +2,6 @@ package com.threadly.controller;
 
 import com.threadly.dto.CreatePostRequest;
 import com.threadly.dto.PostResponse;
-import com.threadly.entity.Post;
 import com.threadly.service.PostService;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
@@ -45,7 +44,7 @@ public class PostController {
     @Operation(summary = "Create a new Post")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    public Post post(@Valid @ModelAttribute CreatePostRequest createPostRequest, Authentication authentication) {
+    public PostResponse post(@Valid @ModelAttribute CreatePostRequest createPostRequest, Authentication authentication) {
         String name = authentication.getName();
         return postService.createPost(createPostRequest, name);
     }
