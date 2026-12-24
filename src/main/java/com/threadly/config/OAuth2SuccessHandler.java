@@ -79,17 +79,28 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
         }
 
         String finalEmail = verifiedEmail;
-        User user = userRepository.findByEmail(finalEmail).orElseGet(() -> {
-            User newUser = new User();
-            newUser.setEmail(finalEmail);
-            newUser.setUsername(generateUniqueUsername(finalEmail));
-            newUser.setPassword(null);
-            newUser.setProvider(provider.toUpperCase());
-            return userRepository.save(newUser);
-        });
+        User user = userRepository.findByEmail(finalEmail)
+                .map(existing -> {
+                    if ("LOCAL".equalsIgnoreCase(existing.getProvider())) {
+                        existing.setPassword(null);
+                        existing.setProvider(provider.toUpperCase());
+                        existing.setTokenVersion(existing.getTokenVersion() + 1);
+                        return userRepository.save(existing);
+                    }
+                    return existing;
+                })
+                .orElseGet(() -> {
+                    User newUser = new User();
+                    newUser.setEmail(finalEmail);
+                    newUser.setUsername(generateUniqueUsername(finalEmail));
+                    newUser.setPassword(null);
+                    newUser.setProvider(provider.toUpperCase());
+                    return userRepository.save(newUser);
+                });
 
         Map<String, Object> claims = new HashMap<>();
         claims.put("userId", user.getId());
+        claims.put("tokenVersion", user.getTokenVersion());
 
         String token = jwtService.createToken(claims, user.getUsername());
         response.sendRedirect(frontendUrl + "/oauth/callback?token=" + URLEncoder.encode(token, StandardCharsets.UTF_8));

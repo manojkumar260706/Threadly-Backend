@@ -40,19 +40,22 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
             try {
                 Long userId = jwtService.extractUserId(token);
+                Integer tokenVersion = jwtService.extractTokenVersion(token);
 
-                if (userId != null) {
-                    userRepository.findById(userId).ifPresent(user -> {
-                        UsernamePasswordAuthenticationToken authentication =
-                                new UsernamePasswordAuthenticationToken(
-                                        user.getUsername(),
-                                        null,
-                                        Collections.emptyList()
-                                );
+                if (userId != null && tokenVersion != null) {
+                    userRepository.findById(userId)
+                            .filter(user -> tokenVersion.equals(user.getTokenVersion()))
+                            .ifPresent(user -> {
+                                UsernamePasswordAuthenticationToken authentication =
+                                        new UsernamePasswordAuthenticationToken(
+                                                user.getUsername(),
+                                                null,
+                                                Collections.emptyList()
+                                        );
 
-                        SecurityContextHolder.getContext()
-                                .setAuthentication(authentication);
-                    });
+                                SecurityContextHolder.getContext()
+                                        .setAuthentication(authentication);
+                            });
                 }
 
             } catch (Exception e) {

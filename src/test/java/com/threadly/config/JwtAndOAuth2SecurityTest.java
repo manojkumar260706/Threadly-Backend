@@ -61,7 +61,7 @@ class JwtAndOAuth2SecurityTest {
         renamed.setUsername("newname");
         when(userRepository.findById(42L)).thenReturn(Optional.of(renamed));
 
-        String token = jwtService.createToken(Map.of("userId", 42L), "oldname");
+        String token = jwtService.createToken(Map.of("userId", 42L, "tokenVersion", 0), "oldname");
 
         JwtAuthFilter filter = new JwtAuthFilter(jwtService, userRepository);
         MockHttpServletRequest req = new MockHttpServletRequest();
@@ -76,21 +76,25 @@ class JwtAndOAuth2SecurityTest {
 
     @Test
     void jwtFilterStaysUnauthenticatedWhenUserDeletedOrUserIdMissing() throws Exception {
+        User active = new User();
+        active.setId(55L);
+        active.setUsername("alice");
+        active.setTokenVersion(1);
+        when(userRepository.findById(55L)).thenReturn(Optional.of(active));
         when(userRepository.findById(99L)).thenReturn(Optional.empty());
-        String deletedToken = jwtService.createToken(Map.of("userId", 99L), "ghost");
-        String noIdToken = jwtService.createToken(Map.of(), "legacy");
+        String deletedToken = jwtService.createToken(Map.of("userId", 99L, "tokenVersion", 0), "ghost");
+        String noIdToken = jwtService.createToken(Map.of("tokenVersion", 0), "legacy");
+        String noVersionToken = jwtService.createToken(Map.of("userId", 55L), "alice");
+        String staleVersionToken = jwtService.createToken(Map.of("userId", 55L, "tokenVersion", 0), "alice");
 
         JwtAuthFilter filter = new JwtAuthFilter(jwtService, userRepository);
 
-        MockHttpServletRequest req1 = new MockHttpServletRequest();
-        req1.addHeader("Authorization", "Bearer " + deletedToken);
-        filter.doFilter(req1, new MockHttpServletResponse(), new MockFilterChain());
-        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
-
-        MockHttpServletRequest req2 = new MockHttpServletRequest();
-        req2.addHeader("Authorization", "Bearer " + noIdToken);
-        filter.doFilter(req2, new MockHttpServletResponse(), new MockFilterChain());
-        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        for (String badToken : List.of(deletedToken, noIdToken, noVersionToken, staleVersionToken)) {
+            MockHttpServletRequest req = new MockHttpServletRequest();
+            req.addHeader("Authorization", "Bearer " + badToken);
+            filter.doFilter(req, new MockHttpServletResponse(), new MockFilterChain());
+            assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        }
     }
 
     private OAuth2SuccessHandler createHandler(OAuth2AuthorizedClientService clientService) {
@@ -202,5 +206,78 @@ class JwtAndOAuth2SecurityTest {
         assertThat(captor.getValue().getEmail()).isEqualTo("real@example.com");
         assertThat(captor.getValue().getProvider()).isEqualTo("GITHUB");
         assertThat(res2.getRedirectedUrl()).startsWith("https://app.example.com/oauth/callback?token=");
+    }
+
+    @Test
+    void oauthLoginMatchingLocalAccountClearsPasswordUpdatesProviderAndRevokesOldJwt() throws Exception {
+        User localUser = new User();
+        localUser.setId(10L);
+        localUser.setUsername("victim");
+        localUser.setEmail("victim@example.com");
+        localUser.setPassword("$2a$10$attacker-password-hash");
+        localUser.setProvider("LOCAL");
+        localUser.setTokenVersion(0);
+
+        String preTakeoverJwt = jwtService.createToken(Map.of("userId", 10L, "tokenVersion", 0), "victim");
+
+        when(userRepository.findByEmail("victim@example.com")).thenReturn(Optional.of(localUser));
+        when(userRepository.findById(10L)).thenReturn(Optional.of(localUser));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        OAuth2SuccessHandler handler = createHandler(mock(OAuth2AuthorizedClientService.class));
+        OAuth2AuthenticationToken auth = oauthToken("google",
+                Map.of("sub", "999", "email", "victim@example.com", "email_verified", true), "sub");
+        MockHttpServletResponse res = new MockHttpServletResponse();
+
+        handler.onAuthenticationSuccess(new MockHttpServletRequest(), res, auth);
+
+        verify(userRepository).save(localUser);
+        assertThat(localUser.getPassword()).isNull();
+        assertThat(localUser.getProvider()).isEqualTo("GOOGLE");
+        assertThat(localUser.getTokenVersion()).isEqualTo(1);
+
+        String redirectUrl = res.getRedirectedUrl();
+        assertThat(redirectUrl).startsWith("https://app.example.com/oauth/callback?token=");
+        String newToken = java.net.URLDecoder.decode(
+                redirectUrl.substring(redirectUrl.indexOf("token=") + 6),
+                java.nio.charset.StandardCharsets.UTF_8);
+        assertThat(jwtService.extractTokenVersion(newToken)).isEqualTo(1);
+
+        // Old JWT minted before OAuth link is now rejected
+        JwtAuthFilter filter = new JwtAuthFilter(jwtService, userRepository);
+        MockHttpServletRequest oldReq = new MockHttpServletRequest();
+        oldReq.addHeader("Authorization", "Bearer " + preTakeoverJwt);
+        filter.doFilter(oldReq, new MockHttpServletResponse(), new MockFilterChain());
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+
+        // Newly issued OAuth JWT is accepted
+        MockHttpServletRequest newReq = new MockHttpServletRequest();
+        newReq.addHeader("Authorization", "Bearer " + newToken);
+        filter.doFilter(newReq, new MockHttpServletResponse(), new MockFilterChain());
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNotNull();
+        assertThat(SecurityContextHolder.getContext().getAuthentication().getName()).isEqualTo("victim");
+    }
+
+    @Test
+    void oauthLoginMatchingExistingOAuthAccountKeepsTokenVersion() throws Exception {
+        User oauthUser = new User();
+        oauthUser.setId(11L);
+        oauthUser.setUsername("guser");
+        oauthUser.setEmail("guser@example.com");
+        oauthUser.setPassword(null);
+        oauthUser.setProvider("GOOGLE");
+        oauthUser.setTokenVersion(2);
+
+        when(userRepository.findByEmail("guser@example.com")).thenReturn(Optional.of(oauthUser));
+
+        OAuth2SuccessHandler handler = createHandler(mock(OAuth2AuthorizedClientService.class));
+        OAuth2AuthenticationToken auth = oauthToken("google",
+                Map.of("sub", "1000", "email", "guser@example.com", "email_verified", true), "sub");
+        MockHttpServletResponse res = new MockHttpServletResponse();
+
+        handler.onAuthenticationSuccess(new MockHttpServletRequest(), res, auth);
+
+        verify(userRepository, never()).save(any());
+        assertThat(oauthUser.getTokenVersion()).isEqualTo(2);
     }
 }

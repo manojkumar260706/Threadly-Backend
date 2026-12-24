@@ -47,12 +47,13 @@ public class AuthController {
     public String login(@Valid @RequestBody LoginRequest loginRequest){
         User user = userRepository.findByUsername(loginRequest.getUsername()).orElseThrow(() -> new ApiException("Invalid credentials"));
 
-        if (!passwordEncoder.matches(loginRequest.getPassword(), user.getPassword())) {
+        if (user.getPassword() == null || !passwordEncoder.matches(loginRequest.getPassword(), user.getPassword())) {
             throw new ApiException("Invalid credentials");
         }
 
         Map<String, Object> claims = new HashMap<>();
         claims.put("userId", user.getId());
+        claims.put("tokenVersion", user.getTokenVersion());
 
         return jwtService.createToken(claims, user.getUsername());
     }

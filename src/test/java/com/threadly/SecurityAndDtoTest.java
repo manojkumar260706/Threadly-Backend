@@ -109,7 +109,7 @@ class SecurityAndDtoTest {
     @Test
     void createPostReturnsDtoWithoutSensitiveUserFields() throws Exception {
         User user = createUser("poster1", "poster1@example.com");
-        String token = jwtService.createToken(Map.of("userId", user.getId()), user.getUsername());
+        String token = jwtService.createToken(Map.of("userId", user.getId(), "tokenVersion", user.getTokenVersion()), user.getUsername());
 
         mockMvc.perform(multipart("/posts")
                         .param("title", "Test Title")
@@ -133,7 +133,7 @@ class SecurityAndDtoTest {
         n.setCreatedAt(LocalDateTime.now());
         notificationRepository.save(n);
 
-        String token = jwtService.createToken(Map.of("userId", user.getId()), user.getUsername());
+        String token = jwtService.createToken(Map.of("userId", user.getId(), "tokenVersion", user.getTokenVersion()), user.getUsername());
 
         mockMvc.perform(get("/notifications")
                         .header("Authorization", "Bearer " + token))
@@ -147,7 +147,7 @@ class SecurityAndDtoTest {
     @Test
     void commentAndProfileUpdateValidationRejectsInvalidInput() throws Exception {
         User user = createUser("valuser", "valuser@example.com");
-        String token = jwtService.createToken(Map.of("userId", user.getId()), user.getUsername());
+        String token = jwtService.createToken(Map.of("userId", user.getId(), "tokenVersion", user.getTokenVersion()), user.getUsername());
 
         mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/posts/1/comment")
                         .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
@@ -168,11 +168,27 @@ class SecurityAndDtoTest {
     @Test
     void searchControllerMappedAtSearchWithoutDoubleApiPrefix() throws Exception {
         User user = createUser("searchuser", "searchuser@example.com");
-        String token = jwtService.createToken(Map.of("userId", user.getId()), user.getUsername());
+        String token = jwtService.createToken(Map.of("userId", user.getId(), "tokenVersion", user.getTokenVersion()), user.getUsername());
 
         mockMvc.perform(get("/search").param("q", "searchuser")
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.userProfiles[0].username").value("searchuser"));
+    }
+
+    @Test
+    void passwordLoginRejectsOAuthAccountWithNullPassword() throws Exception {
+        User oauthUser = new User();
+        oauthUser.setUsername("oauthonly");
+        oauthUser.setEmail("oauthonly@example.com");
+        oauthUser.setPassword(null);
+        oauthUser.setProvider("GOOGLE");
+        userRepository.save(oauthUser);
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/auth/login")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"oauthonly\",\"password\":\"anything\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Invalid credentials"));
     }
 }

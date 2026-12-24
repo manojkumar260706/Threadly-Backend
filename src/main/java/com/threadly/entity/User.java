@@ -26,6 +26,9 @@ public class User {
     @Column(nullable = false)
     private String provider;
 
+    @Column(name = "token_version", nullable = false, columnDefinition = "integer default 0")
+    private int tokenVersion = 0;
+
     @Column(length = 500)
     private String bio;
 

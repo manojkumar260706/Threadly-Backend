@@ -48,6 +48,14 @@ public class JwtService {
         return null;
     }
 
+    public Integer extractTokenVersion(String token) {
+        Object raw = extractAllClaims(token).get("tokenVersion");
+        if (raw instanceof Number number) {
+            return number.intValue();
+        }
+        return null;
+    }
+
     public Claims extractAllClaims(String token) {
         return Jwts.parserBuilder()
                 .setSigningKey(getSigningKey())
