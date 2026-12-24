@@ -6,6 +6,7 @@ import com.threadly.dto.UserProfileResponse;
 import com.threadly.entity.Post;
 import com.threadly.entity.Tag;
 import com.threadly.entity.User;
+import com.threadly.exception.ApiException;
 import com.threadly.repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -36,12 +37,22 @@ public class SearchService {
     @Autowired
     private StringRedisTemplate redisTemplate;
 
+    private static final int MAX_QUERY_LENGTH = 100;
+
     @Transactional(readOnly = true)
     public SearchResponse search(String query) {
-        List<User> users = userRepository.findByUsernameContainingIgnoreCase(query);
-        List<Post> posts = postRepository.findByTitleContainingIgnoreCaseOrContentContainingIgnoreCase(query, query);
+        if (query == null || query.isBlank()) {
+            throw new ApiException("Search query cannot be blank");
+        }
+        String trimmed = query.trim();
+        if (trimmed.length() > MAX_QUERY_LENGTH) {
+            throw new ApiException("Search query must be at most " + MAX_QUERY_LENGTH + " characters");
+        }
+
+        List<User> users = userRepository.findTop20ByUsernameContainingIgnoreCase(trimmed);
+        List<Post> posts = postRepository.findTop20ByTitleContainingIgnoreCaseOrContentContainingIgnoreCase(trimmed, trimmed);
         List<String> hashtags = tagRepository
-                .findTop10ByNameContainingIgnoreCase(query).stream()
+                .findTop10ByNameContainingIgnoreCase(trimmed).stream()
                 .map(Tag::getName)
                 .toList();
 

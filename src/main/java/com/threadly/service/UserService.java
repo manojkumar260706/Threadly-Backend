@@ -46,7 +46,14 @@ public class UserService {
         User user = userRepository.findByUsername(currentName).orElseThrow(() -> new ApiException("User not found"));
 
         if (request.getUsername() != null && !request.getUsername().isBlank()) {
-            user.setUsername(request.getUsername());
+            String newUsername = request.getUsername().trim();
+            if (newUsername.length() < 3 || newUsername.length() > 20) {
+                throw new ApiException("Username must be between 3 and 20 characters");
+            }
+            if (!newUsername.equals(user.getUsername()) && userRepository.findByUsername(newUsername).isPresent()) {
+                throw new ApiException("Username is already in use");
+            }
+            user.setUsername(newUsername);
         }
 
         if (request.getBio() != null) {

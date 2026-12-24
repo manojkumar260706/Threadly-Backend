@@ -5,6 +5,11 @@ spring:
   application:
     name: threadly-backend
 
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+
   data:
     redis:
       url: ${REDIS_URL}

@@ -5,6 +5,7 @@ import com.threadly.dto.CreateCommentRequest;
 import com.threadly.entity.Comment;
 import com.threadly.service.CommentService;
 import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -21,7 +22,7 @@ public class CommentController {
     @Operation(summary = "Post a comment on a post")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public CommentResponse createComment(@PathVariable Long postId, @RequestBody CreateCommentRequest createCommentRequest, Authentication authentication) {
+    public CommentResponse createComment(@PathVariable Long postId, @Valid @RequestBody CreateCommentRequest createCommentRequest, Authentication authentication) {
         String username = authentication.getName();
         return commentService.CreateComment(postId, createCommentRequest, username);
     }

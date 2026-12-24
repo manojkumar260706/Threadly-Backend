@@ -51,9 +51,12 @@ public class PostService {
     @Autowired
     private TagRepository  tagRepository;
 
+    private static final int MAX_PAGE_SIZE = 50;
+    private static final int MAX_LIMIT = 50;
+
     @Transactional(readOnly = true)
     public Page<PostResponse>  getFeed(int page, int size, String username) {
-        PageRequest pageRequest = PageRequest.of(page, size,  Sort.by(Sort.Direction.DESC, "createdAt"));
+        PageRequest pageRequest = PageRequest.of(clampPage(page), clampSize(size), Sort.by(Sort.Direction.DESC, "createdAt"));
 
 
         return postRepository.findAll(pageRequest).map(post -> {
@@ -134,7 +137,7 @@ public class PostService {
         Tag tag = tagRepository.findByName(tagName.toLowerCase())
                 .orElseThrow(() -> new ApiException("Tag not found"));
 
-        return postRepository.findByTags_Name(tag.getName(), PageRequest.of(page, size))
+        return postRepository.findByTags_Name(tag.getName(), PageRequest.of(clampPage(page), clampSize(size)))
                 .map(this::mapToResponse);
     }
 
@@ -178,7 +181,7 @@ public class PostService {
     @Transactional(readOnly = true)
     public Page<PostResponse> getFollowingFeed(String username, int page, int size) {
         PageRequest pageRequest = PageRequest.of(
-                page, size, Sort.by(Sort.Direction.DESC, "createdAt")
+                clampPage(page), clampSize(size), Sort.by(Sort.Direction.DESC, "createdAt")
         );
 
         return postRepository.findFeedPosts(username, pageRequest).map(post -> {
@@ -213,7 +216,7 @@ public class PostService {
     @Transactional(readOnly = true)
     public Page<PostResponse> getPostsByUsername(String username, int page, int size) {
 
-        PageRequest pageable = PageRequest.of(page, size,
+        PageRequest pageable = PageRequest.of(clampPage(page), clampSize(size),
                 Sort.by(Sort.Direction.DESC, "createdAt"));
 
         User user = userRepository.findByUsername(username).orElseThrow(() -> new ApiException("User not found"));
@@ -266,13 +269,22 @@ public class PostService {
 
     @Transactional(readOnly = true)
     public List<PostResponse> getTrendingFeed(int limit) {
+        int safeLimit = Math.min(Math.max(limit, 1), MAX_LIMIT);
         List<Post> posts = postRepository.findTop50ByOrderByCreatedAtDesc(); // recent pool
 
         return posts.stream()
                 .sorted((p1, p2) -> Long.compare(getScore(p2.getId()), getScore(p1.getId())))
-                .limit(limit)
+                .limit(safeLimit)
                 .map(this::mapToResponse)
                 .toList();
+    }
+
+    private int clampPage(int page) {
+        return Math.max(page, 0);
+    }
+
+    private int clampSize(int size) {
+        return Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
     }
 
     private long getScore(Long postId) {

@@ -37,4 +37,5 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     List<Post> findTop50ByOrderByCreatedAtDesc();
 
     List<Post> findByTitleContainingIgnoreCaseOrContentContainingIgnoreCase(String query1, String query2);
+    List<Post> findTop20ByTitleContainingIgnoreCaseOrContentContainingIgnoreCase(String query1, String query2);
 }

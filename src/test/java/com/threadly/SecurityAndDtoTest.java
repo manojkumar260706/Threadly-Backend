@@ -143,4 +143,25 @@ class SecurityAndDtoTest {
                 .andExpect(jsonPath("$[0].read").value(false))
                 .andExpect(jsonPath("$[0].recipient").doesNotExist());
     }
+
+    @Test
+    void commentAndProfileUpdateValidationRejectsInvalidInput() throws Exception {
+        User user = createUser("valuser", "valuser@example.com");
+        String token = jwtService.createToken(Map.of("userId", user.getId()), user.getUsername());
+
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/posts/1/comment")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\"comment\":\"   \"}")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(multipart("/users/me")
+                        .with(req -> {
+                            req.setMethod("PUT");
+                            return req;
+                        })
+                        .param("username", "ab")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isBadRequest());
+    }
 }

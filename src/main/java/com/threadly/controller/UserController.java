@@ -7,6 +7,7 @@ import com.threadly.service.FollowService;
 import com.threadly.service.PostService;
 import com.threadly.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.http.HttpStatus;
@@ -30,7 +31,7 @@ public class UserController {
     @Operation(summary = "Update user profile with bio, profile pic or Username")
     @PutMapping(value = "/me", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.OK)
-    public void update(@ModelAttribute UpdateProfileRequest updateProfileRequest, Authentication authentication) {
+    public void update(@Valid @ModelAttribute UpdateProfileRequest updateProfileRequest, Authentication authentication) {
         userService.updateProfile(authentication.getName(), updateProfileRequest);
     }
 
