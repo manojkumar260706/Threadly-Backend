@@ -164,4 +164,15 @@ class SecurityAndDtoTest {
                         .header("Authorization", "Bearer " + token))
                 .andExpect(status().isBadRequest());
     }
+
+    @Test
+    void searchControllerMappedAtSearchWithoutDoubleApiPrefix() throws Exception {
+        User user = createUser("searchuser", "searchuser@example.com");
+        String token = jwtService.createToken(Map.of("userId", user.getId()), user.getUsername());
+
+        mockMvc.perform(get("/search").param("q", "searchuser")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userProfiles[0].username").value("searchuser"));
+    }
 }
