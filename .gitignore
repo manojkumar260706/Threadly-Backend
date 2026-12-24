@@ -35,6 +35,14 @@ build/
 # Logs
 logs/
 *.log
+compile_errors.txt
+compile_errors_utf8.txt
+compile_log.txt
+compile_log2.txt
+compile_result.txt
+error_tail.txt
+error_wrapped.txt
+run_log.txt
 
 # OS
 .DS_Store
@@ -43,3 +51,4 @@ Thumbs.db
 # Env
 .env
 .env.*
+!.env.example
