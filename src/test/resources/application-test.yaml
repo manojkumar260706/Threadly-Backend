@@ -1,0 +1,52 @@
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisReactiveAutoConfiguration
+  datasource:
+    url: jdbc:h2:mem:threadly-test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: false
+    open-in-view: false
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
+
+  data:
+    redis:
+      url: redis://localhost:6379
+      ssl:
+        enabled: false
+
+  security:
+    oauth2:
+      client:
+        registration:
+          github:
+            client-id: test-github-id
+            client-secret: test-github-secret
+            scope: read:user, user:email
+          google:
+            client-id: test-google-id
+            client-secret: test-google-secret
+            scope:
+              - email
+              - profile
+
+logging:
+  level:
+    org.hibernate.SQL: warn
+
+jwt:
+  secret: test-only-jwt-secret-key-not-for-production-use-123456
+
+cloudinary:
+  url: cloudinary://testkey:testsecret@testcloud
+
+app:
+  frontend-url: http://localhost:5173
