@@ -6,8 +6,12 @@ import com.threadly.entity.User;
 import com.threadly.exception.ApiException;
 import com.threadly.repository.CommentRepository;
 import com.threadly.repository.FollowRepository;
+import com.threadly.repository.NotificationRepository;
 import com.threadly.repository.PostRepository;
+import com.threadly.repository.PostVoteRepository;
 import com.threadly.repository.UserRepository;
+import com.threadly.entity.Post;
+import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +28,18 @@ public class UserService {
 
     @Autowired
     private FollowRepository followRepository;
+
+    @Autowired
+    private PostRepository postRepository;
+
+    @Autowired
+    private CommentRepository commentRepository;
+
+    @Autowired
+    private PostVoteRepository postVoteRepository;
+
+    @Autowired
+    private NotificationRepository notificationRepository;
 
     @Transactional
     public void updateProfile(String currentName, UpdateProfileRequest request) {
@@ -48,11 +64,11 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public UserProfileResponse getUserProfileByUsername(String currentUser, String targetUser) {
-        User current = userRepository.findByUsername(targetUser).orElseThrow(() -> new ApiException("Current user not found"));
+        User current = userRepository.findByUsername(currentUser).orElseThrow(() -> new ApiException("Current user not found"));
         User target = userRepository.findByUsername(targetUser).orElseThrow(() -> new ApiException("Target user not found"));
 
-        long followers = followRepository.countByFollower_Id(target.getId());
-        long following = followRepository.countByFollowing_Id(target.getId());
+        long followers = followRepository.countByFollowing_Id(target.getId());
+        long following = followRepository.countByFollower_Id(target.getId());
 
         boolean isFollowing = followRepository.existsByFollowerAndFollowing(current, target);
 
@@ -70,6 +86,23 @@ public class UserService {
     @Transactional
     public void delete(String username) {
         User user = userRepository.findByUsername(username).orElseThrow(() -> new ApiException("User not found"));
+
+        notificationRepository.deleteByRecipient(user);
+        followRepository.deleteAllByUser(user);
+        postVoteRepository.deleteByUser(user);
+
+        List<Post> authoredPosts = postRepository.findByAuthorId(user.getId());
+        for (Post post : authoredPosts) {
+            postVoteRepository.deleteByPost(post);
+            commentRepository.clearParentByPost(post);
+            commentRepository.deleteByPost(post);
+            post.getTags().clear();
+            postRepository.delete(post);
+        }
+
+        commentRepository.clearParentByParentAuthor(user);
+        commentRepository.deleteByAuthor(user);
+
         userRepository.delete(user);
     }
 }

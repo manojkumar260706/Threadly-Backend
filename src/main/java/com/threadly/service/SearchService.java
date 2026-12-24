@@ -54,8 +54,8 @@ public class SearchService {
     }
 
     private UserProfileResponse mapUser(User user) {
-        long followers = followRepository.countByFollower_Id(user.getId());
-        long following = followRepository.countByFollowing_Id(user.getId());
+        long followers = followRepository.countByFollowing_Id(user.getId());
+        long following = followRepository.countByFollower_Id(user.getId());
 
         return new UserProfileResponse(
                 user.getId(),

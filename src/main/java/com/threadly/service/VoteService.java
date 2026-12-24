@@ -53,7 +53,7 @@ public class VoteService {
             postVote.setVoteType(newVoteType);
             postVoteRepository.save(postVote);
 
-            increment(newVoteType, upKey, downKey, post);
+            increment(newVoteType, upKey, downKey, post, user);
 
             return;
         }
@@ -69,16 +69,17 @@ public class VoteService {
             postVoteRepository.save(existing);
 
             decrement(oldType, upKey, downKey);
-            increment(newVoteType, upKey, downKey, post);
+            increment(newVoteType, upKey, downKey, post, user);
 
         }
     }
 
-    private void increment(VoteType type, String upKey, String downKey, Post post) {
+    private void increment(VoteType type, String upKey, String downKey, Post post, User voter) {
         if (type == VoteType.UP) {
             redisTemplate.opsForValue().increment(upKey);
-            User user = userRepository.findByUsername(post.getAuthor().getUsername()).orElseThrow(() -> new ApiException("User not found"));
-            notificationService.createNotification(user, post.getAuthor().getUsername() +  " up voted your post");
+            if (!post.getAuthor().getId().equals(voter.getId())) {
+                notificationService.createNotification(post.getAuthor(), voter.getUsername() + " up voted your post");
+            }
         } else {
             redisTemplate.opsForValue().increment(downKey);
         }

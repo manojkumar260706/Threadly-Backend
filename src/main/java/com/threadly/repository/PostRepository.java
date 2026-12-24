@@ -30,6 +30,8 @@ public interface PostRepository extends JpaRepository<Post, Long> {
 
     Page<Post> findByAuthorId(Long authorId, Pageable pageable);
 
+    List<Post> findByAuthorId(Long authorId);
+
     Page<Post> findByTags_Name(String tagName, Pageable pageable);
 
     List<Post> findTop50ByOrderByCreatedAtDesc();

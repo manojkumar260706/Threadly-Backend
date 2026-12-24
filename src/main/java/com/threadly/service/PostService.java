@@ -244,7 +244,10 @@ public class PostService {
             throw new ApiException("Unauthorized");
         }
 
+        postVoteRepository.deleteByPost(post);
+        commentRepository.clearParentByPost(post);
         commentRepository.deleteByPost(post);
+        post.getTags().clear();
         postRepository.delete(post);
     }
 
